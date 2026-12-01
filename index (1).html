@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>State Machine Escape</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+/* VOICE: playful mission control for a robotics team, clear for first-time coders
+   IDEA: the escape room is itself a state machine: ROOM_1 → ROOM_2 → … → ESCAPED
+   PICTURE: that machine drawn across the header, the current state lit, each correct code a transition
+   COLOUR and TYPE: team navy and safety orange from the preseason decks; Space Grotesk, Inter, JetBrains Mono
+   LAYOUT: one column; header machine, setup, the current room as a large card, solved rooms below */
+:root{color-scheme:light dark;--bg:light-dark(#F4F2EC,#0E1720);--ink:light-dark(#1B2631,#EEF1F4);--soft:light-dark(#4A5560,#AEB9C3);--card:light-dark(#FFFDF8,#16232F);--line:light-dark(#DDD8CC,#26384A);--navy:#14202B;--orange:#F28A2E;--orange-ink:light-dark(#A44F0B,#F5A55A);--fill:light-dark(#FBE3CC,#3A2A18);--ok:light-dark(#1F7A4D,#6FD39B);--bad:light-dark(#B42318,#FF8A80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,Arial,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:'Space Grotesk',Arial,sans-serif;line-height:1.05;text-wrap:balance;margin:0}
+.wrap{max-width:1000px;margin:0 auto}
+.top{background:var(--navy);color:#F4F2EC;padding:clamp(24px,4vw,44px) max(5vw,16px) 28px}
+.top h1{font-size:clamp(34px,5vw,52px)}
+.sub{color:#B9C4CE;margin:8px 0 0;max-width:64ch}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:18px}
+.bar input{font:16px Inter,sans-serif;padding:10px 14px;border-radius:10px;border:1px solid #2E4458;background:#1F2F3E;color:#F4F2EC;width:220px}
+.clock{font:700 28px 'JetBrains Mono',monospace;color:var(--orange);margin-left:auto;white-space:nowrap}
+.machine{margin-top:22px;overflow-x:auto}
+.machine svg{display:block;width:100%;min-width:560px;height:auto}
+.mcap{font-size:14px;color:#8FA0AF;margin:6px 0 0}
+main{padding:28px max(5vw,16px) 64px}
+.room{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:clamp(20px,3vw,36px);display:grid;gap:18px}
+.tag{font-weight:600;color:var(--orange-ink);font-size:15px}
+.room h2{font-size:clamp(28px,4vw,40px)}
+.mission{font-size:18px;max-width:70ch;margin:0}
+.fmt{background:var(--fill);border-radius:12px;padding:12px 18px;margin:0}
+.diagram{background:light-dark(#fff,#101B25);border:1px solid var(--line);border-radius:14px;padding:10px}
+.diagram svg{display:block;width:100%;height:auto;max-height:380px}
+.rules{margin:0;padding-left:22px}.rules li{margin:4px 0}
+.tl{border-collapse:collapse;font:600 15px 'JetBrains Mono',monospace;width:100%}
+.tl th,.tl td{border:1px solid var(--line);padding:8px 4px;text-align:center;min-width:34px}
+.tl th:first-child{text-align:left;padding-left:10px;font-family:Inter,sans-serif;white-space:nowrap}
+.tl td.on{background:var(--orange);color:#14202B}
+.tl tr.st td{height:40px;background:light-dark(#fff,#101B25)}
+.scroll{overflow-x:auto}
+.codebox{position:relative}
+pre{background:#0F1820;color:#E6EDF3;border-radius:12px;padding:52px 22px 18px;font:15px/1.6 'JetBrains Mono',monospace;overflow-x:auto;margin:0}
+.kw{color:#F5A55A}.str{color:#9AD39A}.cm{color:#7D8B97}
+button{font:600 16px Inter,sans-serif;min-height:44px;padding:0 20px;border-radius:10px;border:0;background:var(--orange);color:#14202B;cursor:pointer}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+.copy{position:absolute;top:10px;right:10px;min-height:36px;padding:0 14px;font-size:14px;background:#2A3B4C;color:#F4F2EC}
+.copy.done{background:var(--orange);color:#14202B}
+.howto{background:var(--fill);border-radius:12px;padding:14px 20px}
+.howto h3{font-size:17px;margin-bottom:6px}
+.howto ol{margin:0;padding-left:22px}.howto li{margin:4px 0}
+details{border:1px dashed var(--line);border-radius:12px;padding:10px 16px}
+summary{cursor:pointer;font-weight:600;min-height:28px}
+details p{margin:8px 0 2px;color:var(--soft)}
+form{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+label{font-weight:600}
+.code-in{font:700 22px 'JetBrains Mono',monospace;width:220px;padding:10px 14px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+.msg{font-weight:600;min-height:1.5em;margin:0}.msg.bad{color:var(--bad)}
+.shake{animation:shake .4s}
+@keyframes shake{25%{transform:translateX(-8px)}50%{transform:translateX(8px)}75%{transform:translateX(-4px)}}
+.setup{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 24px;margin-bottom:24px}
+.setup summary{font-family:'Space Grotesk',Arial,sans-serif;font-size:20px}
+.setup ol{margin:10px 0 4px;padding-left:22px}.setup li{margin:6px 0}
+kbd{font:600 14px 'JetBrains Mono',monospace;background:var(--card);border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:1px 6px;white-space:nowrap}
+.done{margin-top:28px;display:grid;gap:10px}.done h3{font-size:20px}
+.solved{display:flex;justify-content:space-between;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px}
+.solved b{font-family:'JetBrains Mono',monospace;color:var(--orange-ink)}
+.escaped{background:var(--orange);color:#14202B;border-radius:18px;padding:clamp(24px,4vw,44px);display:grid;gap:12px}
+.escaped h2{font-size:clamp(40px,7vw,64px)}
+.escaped .big{font:700 clamp(28px,5vw,40px) 'JetBrains Mono',monospace;margin:0}
+.escaped ul{margin:4px 0 0;padding-left:20px}.escaped li{margin:6px 0}
+.foot{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:40px;color:var(--soft);font-size:14px}
+.ghost{background:transparent;color:var(--soft);border:1px solid var(--line)}
+.confirm{display:none;gap:8px;align-items:center}.confirm.on{display:flex}
+@media(max-width:600px){.clock{margin-left:0;width:100%}}
+@media(prefers-reduced-motion:reduce){.shake{animation:none}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+<h1>State Machine Escape</h1>
+<p class="sub">Four locked rooms about finite state machines. Solve a room, type its door code, and the escape room changes state.</p>
+<div class="bar">
+<input id="team" placeholder="Team name" aria-label="Team name" maxlength="30">
+<button id="start" type="button">Start the clock</button>
+<span class="clock" id="clock">00:00</span>
+</div>
+<div class="machine"><svg id="machine" viewBox="0 0 900 120" role="img" aria-label="The escape room as a state machine"></svg></div>
+<p class="mcap">This page is a state machine too: each correct door code is a transition to the next state.</p>
+</div></header>
+<main><div class="wrap">
+<details class="setup" id="setup">
+<summary>Set up VS Code (2 minutes)</summary>
+<ol>
+<li>Open <b>WPILib VS Code</b> — the desktop shortcut with the year in its name.</li>
+<li><b>File → Open Folder</b>. Reuse your <b>escape-room</b> folder from last time, or make a new one. Click <b>Yes</b> if it asks whether you trust the folder.</li>
+<li>Make sure there is a file named exactly <b>Escape.java</b> (capital E). If not: <b>File → New File</b>.</li>
+<li>Rooms 2–4: click <b>Copy</b>, click in Escape.java, select everything with <kbd>Ctrl</kbd>+<kbd>A</kbd> (Mac: <kbd>⌘</kbd>+<kbd>A</kbd>) and paste with <kbd>Ctrl</kbd>+<kbd>V</kbd>. Each room replaces the whole file.</li>
+<li>Save with <kbd>Ctrl</kbd>+<kbd>S</kbd>, then click the small <b>Run</b> link above <b>main</b>. The door code prints in the terminal at the bottom.</li>
+</ol>
+</details>
+<div id="stage"></div>
+<div class="done" id="done"></div>
+<div class="foot">
+<span>Progress is saved on this laptop.</span>
+<button class="ghost" id="reset" type="button">Reset for a new team</button>
+<span class="confirm" id="confirm">Erase this team’s progress? <button id="yes" type="button">Yes, reset</button><button class="ghost" id="no" type="button">Cancel</button></span>
+</div>
+</div></main>
+<script>
+{
+const DIAGRAM=`<svg viewBox="0 0 660 370" role="img" aria-label="Intake and shooter state machine: IDLE goes to INTAKING when intake is pressed; INTAKING goes to HOLDING when a ball is seen, or back to IDLE when intake is released; HOLDING goes to SHOOTING when shoot is pressed; SHOOTING goes to IDLE when the ball is gone.">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#F28A2E"/></marker></defs>
+<g fill="none" stroke="#F28A2E" stroke-width="3" marker-end="url(#ah)">
+<path d="M34 185H62"/>
+<path d="M150 160L252 98"/>
+<path d="M408 98L510 160"/>
+<path d="M300 104Q300 190 192 194"/>
+<path d="M510 212L408 274"/>
+<path d="M252 274L150 212"/>
+</g>
+<g font-family="Space Grotesk,Arial,sans-serif" font-weight="700" font-size="18" text-anchor="middle">
+<rect x="62" y="160" width="128" height="50" rx="12" fill="#14202B"/><text x="126" y="191" fill="#F4F2EC">IDLE</text>
+<rect x="252" y="54" width="156" height="50" rx="12" fill="#14202B"/><text x="330" y="85" fill="#F4F2EC">INTAKING</text>
+<rect x="470" y="160" width="150" height="50" rx="12" fill="#14202B"/><text x="545" y="191" fill="#F4F2EC">HOLDING</text>
+<rect x="252" y="266" width="156" height="50" rx="12" fill="#14202B"/><text x="330" y="297" fill="#F4F2EC">SHOOTING</text>
+</g>
+<g font-family="Inter,Arial,sans-serif" font-size="15" fill="currentColor">
+<text x="14" y="174">start</text>
+<text x="96" y="112">intake pressed</text>
+<text x="462" y="112">ball seen</text>
+<text x="284" y="170" font-size="14">released</text>
+<text x="470" y="262">shoot pressed</text>
+<text x="104" y="262">ball gone</text>
+</g></svg>`;
+const RULES=`<ol class="rules"><li><b>IDLE:</b> intake pressed → INTAKING</li><li><b>INTAKING:</b> ball seen → HOLDING. Otherwise, if intake is <i>not</i> pressed → IDLE</li><li><b>HOLDING:</b> shoot pressed → SHOOTING</li><li><b>SHOOTING:</b> ball <i>not</i> seen → IDLE</li></ol>`;
+const FMT=`<p class="fmt"><b>Door code:</b> write the cycle numbers where the state <b>changed</b>, in order, with no spaces. Example: changes on cycles 3, 7 and 12 → <b>3712</b>.</p>`;
+function timeline(rows,n){
+const head=`<tr><th>Cycle</th>${Array.from({length:n},(_,i)=>`<th>${i+1}</th>`).join("")}</tr>`;
+const body=rows.map(([name,bits])=>`<tr><th>${name}</th>${[...bits].map(b=>`<td class="${b==="1"?"on":""}">${b==="1"?"●":""}</td>`).join("")}</tr>`).join("");
+return `<div class="scroll"><table class="tl">${head}${body}<tr class="st"><th>State? (you fill in)</th>${"<td></td>".repeat(n)}</tr></table></div>`;
+}
+const KW=/\b(public|private|static|class|enum|void|int|boolean|String|for|if|else|switch|case|break|return|default)\b/g;
+const esc=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+function hl(src){return src.split("\n").map(line=>{let cm="",code=line;const k=line.indexOf("//");if(k>=0){cm=line.slice(k);code=line.slice(0,k)}
+const parts=code.split(/("[^"]*")/);return parts.map(p=>p.startsWith('"')?`<span class="str">${esc(p)}</span>`:esc(p).replace(KW,'<span class="kw">$1</span>')).join("")+(cm?`<span class="cm">${esc(cm)}</span>`:"")}).join("\n")}
+const R2=`public class Escape {
+    enum State { IDLE, INTAKING, HOLDING, SHOOTING }
+
+    public static void main(String[] args) {
+        // cycle:          123456789012
+        String intakeBtn = "011110000000";
+        String ballSeen  = "000001110000";
+        String shootBtn  = "001000010000";
+
+        State state = State.IDLE;
+        String code = "";
+
+        for (int cycle = 1; cycle <= 12; cycle++) {
+            boolean intake = intakeBtn.charAt(cycle - 1) == '1';
+            boolean ball   = ballSeen.charAt(cycle - 1) == '1';
+            boolean shoot  = shootBtn.charAt(cycle - 1) == '1';
+            State before = state;
+
+            switch (state) {
+                case IDLE:
+                    if (intake) state = State.INTAKING;
+                    break;
+                case INTAKING:
+                    if (ball) state = State.HOLDING;
+                    else if (!intake) state = State.IDEL;
+                case HOLDING:
+                    if (shoot) state == State.SHOOTING;
+                    break;
+                case SHOOTING:
+                    if (!ball) state = State.IDLE;
+                    break;
+            }
+
+            if (state != before) code += cycle;
+        }
+        System.out.println("Door code: " + code);
+    }
+}`;
+const R3=`public class Escape {
+    enum State { IDLE, INTAKING, HOLDING, SHOOTING }
+
+    public static void main(String[] args) {
+        // cycle:          123456789012
+        String intakeBtn = "011001111000";
+        String ballSeen  = "000000001110";
+        String shootBtn  = "010000000010";
+
+        State state = State.IDLE;
+        String code = "";
+
+        for (int cycle = 1; cycle <= 12; cycle++) {
+            boolean intake = intakeBtn.charAt(cycle - 1) == '1';
+            boolean ball   = ballSeen.charAt(cycle - 1) == '1';
+            boolean shoot  = shootBtn.charAt(cycle - 1) == '1';
+            State before = state;
+
+            switch (state) {
+                case IDLE:
+                    // intake pressed -> INTAKING
+                    break;
+                case INTAKING:
+                    // ball seen -> HOLDING
+                    // otherwise, intake not pressed -> IDLE
+                    break;
+                case HOLDING:
+                    // shoot pressed -> SHOOTING
+                    break;
+                case SHOOTING:
+                    // ball not seen -> IDLE
+                    break;
+            }
+
+            if (state != before) code += cycle;
+        }
+        System.out.println("Door code: " + code);
+    }
+}`;
+const R4=`public class Escape {
+    enum WantedState { IDLE, SHOOT }                 // what the driver asks for
+    enum SystemState { IDLED, REVVING, SHOOTING }    // what the robot actually does
+
+    static int rpm = 0;
+    static int balls = 3;
+    static int shots = 0;
+
+    static SystemState handleStateTransition(WantedState wanted) {
+        // TODO: wanted IDLE  -> IDLED
+        //       wanted SHOOT -> SHOOTING if rpm >= 4000, otherwise REVVING
+        return SystemState.IDLED;
+    }
+
+    static void applyStateBehavior(SystemState state) {
+        // TODO: IDLED    -> rpm goes down by 1000 (never below 0)
+        //       REVVING  -> rpm goes up by 1000 (never above 4000)
+        //       SHOOTING -> if balls > 0, fire one: balls--, shots++
+    }
+
+    public static void main(String[] args) {
+        // cycle:         123456789012
+        String shootBtn = "011111111000";
+
+        SystemState state = SystemState.IDLED;
+        String code = "";
+
+        for (int cycle = 1; cycle <= 12; cycle++) {
+            WantedState wanted = shootBtn.charAt(cycle - 1) == '1'
+                ? WantedState.SHOOT : WantedState.IDLE;
+
+            SystemState next = handleStateTransition(wanted);
+            if (next != state) code += cycle;
+            state = next;
+            applyStateBehavior(state);
+        }
+        System.out.println("Door code: " + code + shots);
+    }
+}`;
+const ROOMS=[
+{name:"ROOM 1",tag:"Room 1 · Trace it (no laptop needed)",title:"Be the robot",
+mission:"Here is the state machine for an intake and shooter. The robot starts in <b>IDLE</b>. Each cycle, read the inputs and follow <b>at most one</b> arrow. Trace all 10 cycles on paper.",
+extra:DIAGRAM+RULES+timeline([["Intake pressed","0111100010"],["Ball seen","0000111000"],["Shoot pressed","0001001000"]],10)+FMT,
+code:null,steps:null,
+hints:["Shoot pressed only matters in HOLDING. In any other state, ignore it.","Write the state under every cycle, then circle the cycles where it changed.","The first change happens on cycle 2."],h:630529},
+{name:"ROOM 2",tag:"Room 2 · Fix the machine",title:"This state machine has 3 bugs",
+mission:"Same machine, new inputs. This program has <b>two bugs that stop it from running</b> and <b>one sneaky bug</b> that runs but gives the wrong answer. Fix all three.",
+extra:DIAGRAM+FMT,code:R2,
+steps:["Copy the code, select everything in Escape.java with Ctrl+A, and paste.","Hover over the red squiggles to read the two errors and fix them.","Run it. Is the code right? Compare what each case does with the diagram.","Fix the sneaky bug, save, and run again."],
+hints:["One error is a typo in a state name. The other uses == where it should store a value.","The sneaky bug: what happens at the end of case INTAKING? Java keeps running into the next case unless something stops it.","Every case needs to end with break."],h:7860},
+{name:"ROOM 3",tag:"Room 3 · Write the transitions",title:"Build the machine yourself",
+mission:"The switch is empty. Replace each comment with an <b>if</b> statement that follows the rules, so the robot moves between states like the diagram.",
+extra:DIAGRAM+RULES+FMT,code:R3,
+steps:["Copy, select all in Escape.java, paste.","Under each comment, write the if statement for that rule. Room 2’s fixed code is a great model.","Save, run, and type the door code."],
+hints:["Pattern: if (intake) state = State.INTAKING;","INTAKING has two rules: check the ball first, then use else if for the button.","“not pressed” in Java is !intake."],h:101529},
+{name:"ROOM 4",tag:"Room 4 · Wanted vs. current (how our robot does it)",title:"The driver asks, the robot decides",
+mission:"Our 2026 robot splits every machine in two. Buttons set the <b>WantedState</b>. Each loop, <b>handleStateTransition()</b> picks the real <b>SystemState</b>, and <b>applyStateBehavior()</b> runs the motors. Here, pressing shoot doesn’t fire right away: the shooter has to spin up first. Write both methods.",
+extra:`<p class="fmt"><b>Door code:</b> the cycles where the system state changed, followed by the number of shots fired. Example: changes on 3 and 9, then 2 shots → <b>392</b>.</p>`,code:R4,
+steps:["Copy, select all in Escape.java, paste.","Write handleStateTransition() with a switch on wanted. Every path must return a SystemState.","Write applyStateBehavior() with a switch on state.","Save, run, and type the door code."],
+hints:["Math.max(0, rpm - 1000) keeps rpm from going below 0. Math.min(4000, rpm + 1000) caps it.","In handleStateTransition, case SHOOT can use if (rpm >= 4000) return SystemState.SHOOTING; then return SystemState.REVVING;","This is the same idea as HopperSubsystem and RobotCore in our real robot code."],h:236705}];
+const $=id=>document.getElementById(id);
+const hash=s=>{let x=7;for(const c of s)x=(x*31+c.charCodeAt(0))%1000003;return x};
+const KEY="fsm-escape-v1";
+let S={team:"",start:0,solved:[],end:0};
+try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&Array.isArray(v.solved))S=Object.assign(S,v)}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const fmt=ms=>{const t=Math.max(0,Math.floor(ms/1000));return String(Math.floor(t/60)).padStart(2,"0")+":"+String(t%60).padStart(2,"0")};
+function drawMachine(){
+const names=ROOMS.map(r=>r.name.replace(" ","_")).concat(["ESCAPED"]);
+const n=names.length,w=900/n,cur=S.solved.length;
+let g=`<defs><marker id="mon" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#F28A2E"/></marker><marker id="moff" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#33485B"/></marker></defs>`;
+names.forEach((nm,i)=>{const cx=w*i+w/2,done=i<cur,now=i===cur;
+if(i<n-1){g+=`<path d="M${cx+62} 52H${cx+w-64}" stroke="${done?"#F28A2E":"#33485B"}" stroke-width="3" fill="none" marker-end="url(#${done?"mon":"moff"})"/><text x="${cx+w/2}" y="40" text-anchor="middle" font-family="Inter,sans-serif" font-size="12" fill="${done?"#F5A55A":"#6F8293"}">${done?S.solved[i]:"code?"}</text>`}
+g+=`<rect x="${cx-60}" y="28" width="120" height="48" rx="${i===n-1?24:12}" fill="${now?"#F28A2E":done?"#1F2F3E":"#14202B"}" stroke="${now||done?"#F28A2E":"#33485B"}" stroke-width="2"/><text x="${cx}" y="58" text-anchor="middle" font-family="Space Grotesk,sans-serif" font-weight="700" font-size="16" fill="${now?"#14202B":done?"#F5A55A":"#8FA0AF"}">${nm}</text>`;
+if(now)g+=`<text x="${cx}" y="100" text-anchor="middle" font-family="Inter,sans-serif" font-size="13" fill="#F4F2EC">current state</text>`});
+$("machine").innerHTML=g;
+}
+function drawDone(){$("done").innerHTML=S.solved.length?`<h3>Opened doors</h3>`+S.solved.map((c,i)=>`<div class="solved"><span>${ROOMS[i].tag}</span><b>${c}</b></div>`).join(""):""}
+function drawStage(){
+const i=S.solved.length;
+if(i>=ROOMS.length){
+const t=S.end&&S.start?fmt(S.end-S.start):"—";
+$("stage").innerHTML=`<section class="escaped"><h2>Escaped!</h2><p class="big">${t}</p><p><b>${S.team?esc(S.team):"Your team"}</b> reached the ESCAPED state. Show this screen to a mentor.</p><h3>Bonus rooms (show a mentor when done)</h3><ul><li><b>Draw first:</b> on paper, add an <b>EJECTING</b> state to Room 4’s machine. Which state can go to it, and what sends it back?</li><li><b>Then code it:</b> add WantedState.EJECT and SystemState.EJECTING that spins rpm to −2000.</li><li><b>Hard:</b> only allow SHOOTING after rpm has been at 4000 for <b>2 cycles in a row</b>. You’ll need a counter — just like cyclesSpentRunningForwards in our HopperSubsystem.</li></ul></section>`;return}
+const r=ROOMS[i];
+$("stage").innerHTML=`<section class="room" aria-labelledby="rt"><span class="tag">${r.tag}</span><h2 id="rt">${r.title}</h2><p class="mission">${r.mission}</p>${r.extra?`<div class="${r.code?"":"diagram-wrap"}">${r.extra.replace(DIAGRAM,`<div class="diagram">${DIAGRAM}</div>`)}</div>`:""}${r.code?`<div class="codebox"><button class="copy" id="cp" type="button">Copy code</button><pre><code id="code">${hl(r.code)}</code></pre></div>`:""}${r.steps?`<div class="howto"><h3>Put it into VS Code</h3><ol>${r.steps.map(s=>`<li>${esc(s)}</li>`).join("")}</ol></div>`:""}<details><summary>Need a hint?</summary>${r.hints.map((h,k)=>`<p><b>Hint ${k+1}:</b> ${esc(h)}</p>`).join("")}</details><form id="f"><label for="ci">Door code</label><input class="code-in" id="ci" inputmode="numeric" autocomplete="off"><button type="submit">Unlock</button></form><p class="msg" id="m" role="status"></p></section>`;
+if($("cp"))$("cp").addEventListener("click",async()=>{
+const b=$("cp"),text=$("code").textContent;let ok=false;
+try{await navigator.clipboard.writeText(text);ok=true}catch(e){try{const t=document.createElement("textarea");t.value=text;t.style.position="fixed";t.style.opacity="0";document.body.appendChild(t);t.select();ok=document.execCommand("copy");t.remove()}catch(e2){}}
+if(ok){b.textContent="Copied!";b.classList.add("done")}else{const rg=document.createRange();rg.selectNodeContents($("code"));const s=getSelection();s.removeAllRanges();s.addRange(rg);b.textContent="Press Ctrl+C to copy"}
+setTimeout(()=>{if($("cp")){$("cp").textContent="Copy code";$("cp").classList.remove("done")}},2500)});
+$("f").addEventListener("submit",e=>{e.preventDefault();
+const raw=$("ci").value.replace(/\D/g,"");
+if(!raw){$("m").className="msg bad";$("m").textContent="Type the door code (just the digits).";return}
+if(hash(raw)===r.h){if(!S.start)S.start=Date.now();S.solved.push(raw);if(S.solved.length===ROOMS.length)S.end=Date.now();save();drawMachine();drawDone();drawStage();const n=$("ci");if(n)n.focus();window.scrollTo({top:0,behavior:"smooth"})}
+else{$("m").className="msg bad";$("m").textContent=i===0?"Locked. Re-trace cycle by cycle — only one arrow per cycle.":"Locked. The program ran, but the machine isn’t right yet. Check each case against the rules.";const f=$("f");f.classList.remove("shake");void f.offsetWidth;f.classList.add("shake")}});
+}
+function tick(){$("clock").textContent=S.start?fmt((S.end||Date.now())-S.start):"00:00";$("start").style.display=S.start?"none":""}
+$("team").value=S.team;
+$("team").addEventListener("input",e=>{S.team=e.target.value;save()});
+$("start").addEventListener("click",()=>{if(!S.start){S.start=Date.now();save();tick()}});
+$("reset").addEventListener("click",()=>$("confirm").classList.add("on"));
+$("no").addEventListener("click",()=>$("confirm").classList.remove("on"));
+$("yes").addEventListener("click",()=>{S={team:"",start:0,solved:[],end:0};save();$("team").value="";$("confirm").classList.remove("on");drawMachine();drawDone();drawStage();tick()});
+drawMachine();drawDone();drawStage();tick();setInterval(tick,1000);
+}
+</script>
+</body>
+</html>
